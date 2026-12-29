@@ -1,43 +1,40 @@
-# sqlite-restore-drill
+[![sqlite-restore-drill — Prove SQLite snapshots and linked uploads survive restore](assets/cover.png)](#reproduce-the-missing-photo-failure)
 
-`PRAGMA integrity_check` returns `ok`, yet `photos/portrait.jpg` is missing from the backup. `sqlite-restore-drill` takes a WAL-safe snapshot (`VACUUM INTO`), replays copied `-wal` frames in an isolated temp directory, locks the connection to `query_only = ON`, and checks every referenced local attachment against the database rows. Zero runtime dependencies, Node.js 22.13+.
+[Reproduce failure](#reproduce-the-missing-photo-failure) · [Snapshot & drill](#snapshot-drill-and-restore) · [Sample report](docs/sample-report.md) · [Nightly CI](examples/nightly-drill.yml) · [简体中文](README_CN.md)
 
-[Sample report](docs/sample-report.md) · [简体中文](README_CN.md) · [Nightly workflow](examples/nightly-drill.yml) · [Agent Skill](SKILL.md) · [![CI](https://github.com/qiaoxun08/sqlite-restore-drill/actions/workflows/ci.yml/badge.svg)](https://github.com/qiaoxun08/sqlite-restore-drill/actions/workflows/ci.yml) [![MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+`PRAGMA integrity_check` returns `ok`, yet `photos/portrait.jpg` is missing from the backup. `sqlite-restore-drill` takes a WAL-safe snapshot (`VACUUM INTO`), replays copied `-wal` frames in an isolated temp directory, locks the connection to `query_only = ON`, and checks every linked local attachment against the database rows. Zero runtime dependencies, Node.js 22.13+.
 
-![sqlite-restore-drill pipeline](assets/cover.svg)
+<p align="center">
+  <img src="assets/terminal-demo.png" width="780" alt="Split terminal output comparing sqlite-restore-drill demo (FAIL, exit 1) with demo --fixed (PASS, exit 0)">
+</p>
 
-## Reproduce the missing-photo failure in 5 seconds
+## Reproduce the missing-photo failure
 
 ```bash
+# Fails with exit code 1 because photos/portrait.jpg is missing
 npx github:qiaoxun08/sqlite-restore-drill demo
+
+# Verified backup exits 0
+npx github:qiaoxun08/sqlite-restore-drill demo --fixed
 ```
 
-```text
-FAIL  demo (broken-sample) (3 ms)
-
-  Database integrity : ok
-  Foreign keys       : ok
-  Manifest digests   : 1 mismatches
-    - photos/portrait.jpg (missing_manifest_asset)
-  Attachments        : 3/4 ok · 1 missing · 0 escaped · 0 hash mismatch · 0 size mismatch · 1 orphans
-    - MISSING  [photos] id=p-03 path=photos/portrait.jpg (file_not_found)
-    - ORPHAN   photos/orphan-temp.bin
-  Assertions         :
-    - PASS  at least 4 photos (actual=4)
-```
-
-Exit code is `1`. Run `npx github:qiaoxun08/sqlite-restore-drill demo --fixed` for exit code `0`.
+1. **Database passes** — `PRAGMA integrity_check` and `PRAGMA foreign_key_check` both return `ok`.
+2. **Manifest & uploads fail** — `photos/portrait.jpg` (referenced by row `id=p-03`) is missing on disk, and `photos/orphan-temp.bin` is flagged as an orphan file.
+3. **CI / cron catches it** — exit code is `1` on broken backups and `0` once all `4/4` uploads match.
 
 ## Snapshot, drill, and restore
 
 ```bash
 # 1. WAL-safe snapshot + SHA-256 manifest
-npx github:qiaoxun08/sqlite-restore-drill snapshot --db ./data/app.db --assets ./data/uploads --out ./backups/latest
+npx github:qiaoxun08/sqlite-restore-drill snapshot \
+  --db ./data/app.db \
+  --assets ./data/uploads \
+  --out ./backups/latest
 
-# 2. Generate a config file
+# 2. Generate a starter verification config
 npx github:qiaoxun08/sqlite-restore-drill init --out restore-drill.json
 
-# 3. Verify in an isolated temp dir, write a PR/CI Markdown summary, or export only if verified
+# 3. Verify in an isolated temp dir, emit Markdown summary, or export only if PASS
 npx github:qiaoxun08/sqlite-restore-drill drill \
   --backup ./backups/latest \
   --config ./restore-drill.json \
@@ -45,10 +42,76 @@ npx github:qiaoxun08/sqlite-restore-drill drill \
   --restore-to ./verified-restore
 ```
 
-`--restore-to` only copies files when every check passes and refuses to write into a non-empty directory.
+`--restore-to` copies files out only when every check passes and refuses to write into a non-empty directory.
 
-Keep using [Litestream](https://litestream.io/) or `sqlite3 .backup` for backup transport — use `sqlite-restore-drill` to prove the backup and its linked uploads actually match before you need them.
+For scheduled checks, copy [examples/nightly-drill.yml](examples/nightly-drill.yml) into GitHub Actions or adapt [examples/cron-alert.sh](examples/cron-alert.sh) for a self-hosted host.
 
-[Snapshot](src/snapshot.mjs) · [Drill engine](src/drill.mjs) · [Report formatter](src/format.mjs) · [Cron recipe](examples/cron-alert.sh) · [Tests](tests/drill.test.mjs)
+<details>
+<summary>Verification checks, config schema, CLI flags, and exit codes</summary>
 
-[Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [MIT](LICENSE)
+| Check | What it verifies |
+| --- | --- |
+| `integrity_check` & `foreign_key_check` | SQLite structural health after replaying copied `-wal`/`-shm` frames |
+| Manifest SHA-256 digests | Database file and every asset listed in `manifest.json` match recorded hashes |
+| Attachment reconciliation | Every row returned by `assetChecks` exists, matches optional `bytes`/`sha256`, and stays inside `assetsDir` |
+| Path confinement | Rejects absolute paths, `..` traversal, NUL bytes, symlink escapes, and dangling symlinks |
+| Orphan detection | Lists files under `assetsDir` not referenced by any query (`--strict-orphans` promotes orphans to failures) |
+| SQL assertions | Single-statement `SELECT`/`WITH` checks with `equals`, `minValue`, or `minRows` |
+
+Sample `restore-drill.json` generated by `init`:
+
+```json
+{
+  "assetChecks": [
+    {
+      "name": "uploads",
+      "query": "SELECT id, file_path AS path, bytes, sha256 FROM photos",
+      "idColumn": "id",
+      "pathColumn": "path",
+      "bytesColumn": "bytes",
+      "sha256Column": "sha256"
+    }
+  ],
+  "assertions": [
+    { "name": "photos count >= 1", "query": "SELECT COUNT(*) AS count FROM photos", "minValue": 1 }
+  ],
+  "checkOrphans": true,
+  "strictOrphans": false
+}
+```
+
+Additional `drill` flags: `--assets <dir>`, `--asset-query <sql>`, `--assert <sql>=<min>`, `--check-orphans`, `--strict-orphans`, `--keep-temp`, `--restore-to <empty-dir>`, `--report-md <file>`, `--json`.
+
+| Exit code | Meaning |
+| ---: | --- |
+| `0` | All integrity, foreign-key, manifest, attachment, and assertion checks passed |
+| `1` | One or more checks failed (or orphans found with `--strict-orphans`) |
+| `2` | Invalid arguments, missing backup, non-empty `--restore-to`, or disallowed SQL |
+
+</details>
+
+<details>
+<summary>How it pairs with Litestream or sqlite3 .backup</summary>
+
+Keep using [Litestream](https://litestream.io/) or `sqlite3 .backup` for continuous replication and backup transport. `sqlite-restore-drill` solves the step after transport: proving that a restored SQLite file (including uncheckpointed WAL frames) and its linked local uploads directory actually agree before an incident happens.
+
+See a rendered Markdown summary in [docs/sample-report.md](docs/sample-report.md) and agent instructions in [SKILL.md](SKILL.md).
+
+</details>
+
+## Code map
+
+| Capability | Implementation | Tests / Examples |
+| --- | --- | --- |
+| WAL-safe snapshot & SHA-256 manifest | [src/snapshot.mjs](src/snapshot.mjs) | [tests/drill.test.mjs](tests/drill.test.mjs) |
+| Isolated replay, path guard & drill engine | [src/drill.mjs](src/drill.mjs) | [tests/drill.test.mjs](tests/drill.test.mjs) |
+| Terminal & Markdown report formatters | [src/format.mjs](src/format.mjs) | [docs/sample-report.md](docs/sample-report.md) |
+| Built-in broken vs fixed demo | [src/demo.mjs](src/demo.mjs) | [examples/cron-alert.sh](examples/cron-alert.sh) |
+
+Zero runtime dependencies; uses built-in `node:sqlite` on Node.js 22.13+. The source backup is never modified — WAL replay runs inside a temporary copy cleaned up on exit.
+
+Run `npm test` to verify all 11 tests covering WAL recovery, tampering, symlink escapes, orphans, and `--restore-to`.
+
+[Architecture](ARCHITECTURE.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Changelog](CHANGELOG.md) · [MIT](LICENSE)
+
+[![CI](https://github.com/qiaoxun08/sqlite-restore-drill/actions/workflows/ci.yml/badge.svg)](https://github.com/qiaoxun08/sqlite-restore-drill/actions/workflows/ci.yml) [![MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
