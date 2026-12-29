@@ -1,9 +1,9 @@
 #!/usr/bin/env node
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
 import { runDemo } from '../src/demo.mjs';
 import { runRestoreDrill } from '../src/drill.mjs';
-import { formatReport } from '../src/format.mjs';
+import { formatMarkdownReport, formatReport } from '../src/format.mjs';
 import { createSnapshot } from '../src/snapshot.mjs';
 
 const VERSION = '0.1.0';
@@ -11,12 +11,13 @@ const USAGE = `sqlite-restore-drill v${VERSION}
 Verify SQLite backups and linked local attachments in an isolated temp directory.
 
 Usage:
-  sqlite-restore-drill demo [--fixed] [--json]
+  sqlite-restore-drill demo [--fixed] [--report-md <file>] [--json]
   sqlite-restore-drill init [--out restore-drill.json]
   sqlite-restore-drill snapshot --db <file> --out <dir> [--assets <dir>] [--json]
-  sqlite-restore-drill drill --backup <db-or-dir> [--assets <dir>] [--config <file>]
+  sqlite-restore-drill drill --backup <db-or-dir> [--assets <dir>] [--config <json>]
                              [--asset-query <sql>] [--assert <sql>=<min>]
-                             [--check-orphans] [--strict-orphans] [--keep-temp] [--json]
+                             [--check-orphans] [--strict-orphans] [--keep-temp]
+                             [--restore-to <empty-dir>] [--report-md <file>] [--json]
 `;
 
 function parseArgs(argv) {
@@ -56,6 +57,12 @@ function parseAssertions(items) {
   });
 }
 
+function writeMdReport(filePath, report, title) {
+  const abs = resolve(filePath);
+  mkdirSync(dirname(abs), { recursive: true });
+  writeFileSync(abs, formatMarkdownReport(report, { title }), 'utf8');
+}
+
 async function main() {
   const args = process.argv.slice(2);
   if (args.length === 0 || args.includes('--help') || args.includes('-h')) {
@@ -71,6 +78,9 @@ async function main() {
 
   if (command === 'demo') {
     const { mode, report } = runDemo({ fixed: Boolean(flags.fixed) });
+    if (typeof flags['report-md'] === 'string') {
+      writeMdReport(flags['report-md'], report, `demo (${mode})`);
+    }
     if (flags.json) {
       console.log(JSON.stringify({ mode, ...report }, null, 2));
     } else {
@@ -155,7 +165,11 @@ async function main() {
       checkOrphans: Boolean(flags['check-orphans'] ?? config.checkOrphans),
       strictOrphans: Boolean(flags['strict-orphans'] ?? config.strictOrphans),
       keepTemp: Boolean(flags['keep-temp']),
+      restoreTo: typeof flags['restore-to'] === 'string' ? flags['restore-to'] : null,
     });
+    if (typeof flags['report-md'] === 'string') {
+      writeMdReport(flags['report-md'], report, 'sqlite-restore-drill');
+    }
     if (flags.json) {
       console.log(JSON.stringify(report, null, 2));
     } else {

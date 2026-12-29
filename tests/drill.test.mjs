@@ -289,3 +289,34 @@ test('raw WAL copy recovers uncheckpointed rows living only in -wal', () => {
     rmSync(fx.dir, { recursive: true, force: true });
   }
 });
+
+test('--report-md writes Markdown summary and --restore-to exports only verified backups', () => {
+  const fx = makeFixture('srd-restore-');
+  try {
+    fx.db.close();
+    createSnapshot({ dbPath: fx.dbPath, outDir: fx.snapDir, assetsDir: fx.assetsDir });
+    const mdPath = join(fx.dir, 'report.md');
+    const restoreDir = join(fx.dir, 'restored');
+
+    execFileSync(process.execPath, [
+      BIN,
+      'drill',
+      '--backup', fx.snapDir,
+      '--asset-query', 'SELECT id, path FROM photos',
+      '--restore-to', restoreDir,
+      '--report-md', mdPath,
+    ]);
+
+    const md = readFileSync(mdPath, 'utf8');
+    assert.match(md, /## PASS · sqlite-restore-drill/);
+    assert.equal(readFileSync(join(restoreDir, 'assets', 'img', 'a.jpg')).equals(fx.photoBuf), true);
+
+    // Refuses to restore into a non-empty directory.
+    const bad = spawnSync(process.execPath, [BIN, 'drill', '--backup', fx.snapDir, '--restore-to', restoreDir], {
+      encoding: 'utf8',
+    });
+    assert.equal(bad.status, 2);
+  } finally {
+    rmSync(fx.dir, { recursive: true, force: true });
+  }
+});

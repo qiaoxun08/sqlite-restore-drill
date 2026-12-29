@@ -2,7 +2,9 @@ import {
   copyFileSync,
   existsSync,
   lstatSync,
+  mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   realpathSync,
   rmSync,
@@ -149,6 +151,7 @@ export function runRestoreDrill(options) {
     checkOrphans = false,
     strictOrphans = false,
     keepTemp = false,
+    restoreTo = null,
   } = options;
 
   const { sourceDb, assetsRoot, manifest } = resolveBackupInputs(backupPath, assetsDir);
@@ -174,6 +177,7 @@ export function runRestoreDrill(options) {
   );
 
   let db = null;
+  let restoredTo = null;
   try {
     copyFileSync(sourceDb, tempDbPath);
     for (const suffix of ['-wal', '-shm']) {
@@ -386,12 +390,38 @@ export function runRestoreDrill(options) {
     !assetsFailed &&
     !assertionsFailed;
 
+  if (ok && restoreTo) {
+    const destDir = resolve(restoreTo);
+    if (existsSync(destDir) && readdirSync(destDir).length > 0) {
+      throw new Error(`Refusing to restore into non-empty directory: ${destDir}`);
+    }
+    mkdirSync(destDir, { recursive: true });
+    copyFileSync(sourceDb, join(destDir, manifest?.database?.file ?? 'restored.db'));
+    for (const suffix of ['-wal', '-shm']) {
+      if (existsSync(`${sourceDb}${suffix}`)) {
+        copyFileSync(`${sourceDb}${suffix}`, join(destDir, `${manifest?.database?.file ?? 'restored.db'}${suffix}`));
+      }
+    }
+    if (assetsRoot && existsSync(assetsRoot)) {
+      const destAssets = join(destDir, 'assets');
+      mkdirSync(destAssets, { recursive: true });
+      for (const entry of listFilesRecursive(assetsRoot)) {
+        if (entry.isSymlink) continue;
+        const target = join(destAssets, ...entry.rel.split('/'));
+        mkdirSync(resolve(target, '..'), { recursive: true });
+        copyFileSync(entry.fullPath, target);
+      }
+    }
+    restoredTo = destDir;
+  }
+
   return {
     ok,
     durationMs: Math.round(performance.now() - started),
     backupPath: resolve(backupPath),
     assetsRoot: assetsRoot ? resolve(assetsRoot) : null,
     tempDir: keepTemp ? tempDir : null,
+    restoredTo,
     dbIntegrity,
     foreignKeyErrors,
     manifestMismatches,

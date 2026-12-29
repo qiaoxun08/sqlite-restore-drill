@@ -1,33 +1,15 @@
 # sqlite-restore-drill
 
-[中文说明](README_CN.md) · [Usage](#usage) · [Agent Skill](SKILL.md) · [![CI](https://github.com/qiaoxun08/sqlite-restore-drill/actions/workflows/ci.yml/badge.svg)](https://github.com/qiaoxun08/sqlite-restore-drill/actions/workflows/ci.yml) [![MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE) ![Node 22.13+](https://img.shields.io/badge/Node-%3E%3D22.13-339933.svg)
+`PRAGMA integrity_check` returns `ok`, yet `photos/portrait.jpg` is missing from the backup. `sqlite-restore-drill` takes a WAL-safe snapshot (`VACUUM INTO`), replays copied `-wal` frames in an isolated temp directory, locks the connection to `query_only = ON`, and checks every referenced local attachment against the database rows. Zero runtime dependencies, Node.js 22.13+.
+
+[Sample report](docs/sample-report.md) · [简体中文](README_CN.md) · [Nightly workflow](examples/nightly-drill.yml) · [Agent Skill](SKILL.md) · [![CI](https://github.com/qiaoxun08/sqlite-restore-drill/actions/workflows/ci.yml/badge.svg)](https://github.com/qiaoxun08/sqlite-restore-drill/actions/workflows/ci.yml) [![MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
 ![sqlite-restore-drill pipeline](assets/cover.svg)
 
-**Your SQLite backup opens fine. Are the 12 photos referenced by your rows actually there?**
-
-`sqlite-restore-drill` is a **zero-dependency** Node.js 22.13+ CLI that snapshots live WAL SQLite databases and verifies both the database (including replaying uncheckpointed `-wal` frames!) and its linked local attachments/uploads inside an isolated temporary directory.
-
-## Why not `sqlite3 .backup`, Litestream, or `PRAGMA integrity_check` alone?
-
-| Check | `sqlite3 .backup` / Litestream | `PRAGMA integrity_check` | **sqlite-restore-drill** |
-| --- | :---: | :---: | :---: |
-| Take consistent backups | Great (use them!) | No | `VACUUM INTO` + SHA-256 manifest |
-| Replay copied `-wal` in isolated temp dir | Backup tool dependent | Manual | **Built-in (then locks `query_only=ON`)** |
-| Detect missing/tampered local attachments | No | No | **Missing, size drift & SHA-256 checks** |
-| Detect orphan files & path/symlink escapes | No | No | **Built-in confinement guard** |
-| CI/cron exit code (`0` / `1`) + JSON | Partial | Manual | **Built-in** |
-
-## Try it in 5 seconds (no database required)
+## Reproduce the missing-photo failure in 5 seconds
 
 ```bash
-# Run directly from GitHub
 npx github:qiaoxun08/sqlite-restore-drill demo
-
-# Or clone locally
-git clone https://github.com/qiaoxun08/sqlite-restore-drill.git
-cd sqlite-restore-drill
-node bin/sqlite-restore-drill.mjs demo
 ```
 
 ```text
@@ -44,79 +26,29 @@ FAIL  demo (broken-sample) (3 ms)
     - PASS  at least 4 photos (actual=4)
 ```
 
-Exit code is `1`. Pass `--fixed` to see the passing drill (exit code `0`).
+Exit code is `1`. Run `npx github:qiaoxun08/sqlite-restore-drill demo --fixed` for exit code `0`.
 
-## Usage
-
-### 1. Create a WAL-safe snapshot + SHA-256 manifest
+## Snapshot, drill, and restore
 
 ```bash
-npx github:qiaoxun08/sqlite-restore-drill snapshot \
-  --db ./data/app.db \
-  --assets ./data/uploads \
-  --out ./backups/2026-12-29
-```
+# 1. WAL-safe snapshot + SHA-256 manifest
+npx github:qiaoxun08/sqlite-restore-drill snapshot --db ./data/app.db --assets ./data/uploads --out ./backups/latest
 
-### 2. Generate a drill config
-
-```bash
+# 2. Generate a config file
 npx github:qiaoxun08/sqlite-restore-drill init --out restore-drill.json
-```
 
-```json
-{
-  "assetChecks": [
-    {
-      "name": "photos",
-      "query": "SELECT id, file_path AS path, bytes, sha256 FROM photos",
-      "idColumn": "id",
-      "pathColumn": "path",
-      "bytesColumn": "bytes",
-      "sha256Column": "sha256"
-    }
-  ],
-  "assertions": [
-    {
-      "name": "at least 1 photo row",
-      "query": "SELECT COUNT(*) AS count FROM photos",
-      "minValue": 1
-    }
-  ],
-  "checkOrphans": true,
-  "strictOrphans": false
-}
-```
-
-### 3. Run the isolated restore drill
-
-```bash
+# 3. Verify in an isolated temp dir, write a PR/CI Markdown summary, or export only if verified
 npx github:qiaoxun08/sqlite-restore-drill drill \
-  --backup ./backups/2026-12-29 \
-  --config ./restore-drill.json
+  --backup ./backups/latest \
+  --config ./restore-drill.json \
+  --report-md ./restore-report.md \
+  --restore-to ./verified-restore
 ```
 
-You can also drill a raw `.db` file (including uncheckpointed `-wal` / `-shm` files):
+`--restore-to` only copies files when every check passes and refuses to write into a non-empty directory.
 
-```bash
-npx github:qiaoxun08/sqlite-restore-drill drill \
-  --backup ./backups/app.db \
-  --assets ./backups/uploads \
-  --asset-query "SELECT id, file_path AS path FROM photos" \
-  --assert "SELECT COUNT(*) FROM photos=1"
-```
+Keep using [Litestream](https://litestream.io/) or `sqlite3 .backup` for backup transport — use `sqlite-restore-drill` to prove the backup and its linked uploads actually match before you need them.
 
-See [examples/nightly-drill.yml](examples/nightly-drill.yml) and [examples/cron-alert.sh](examples/cron-alert.sh) for automation recipes.
+[Snapshot](src/snapshot.mjs) · [Drill engine](src/drill.mjs) · [Report formatter](src/format.mjs) · [Cron recipe](examples/cron-alert.sh) · [Tests](tests/drill.test.mjs)
 
-## Agent Skill
-
-This repository includes [SKILL.md](SKILL.md) so Claude Code, Codex, and OpenCode can run restore drills and interpret failures directly.
-
-## Development
-
-```bash
-npm test
-```
-
-## License
-
-MIT © 2026 qiaoxun08
+[Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [MIT](LICENSE)
