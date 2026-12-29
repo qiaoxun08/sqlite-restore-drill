@@ -6,6 +6,7 @@
   <title>sqlite-restore-drill · Failure Simulator</title>
   <style>
     :root {
+      --header-offset: 72px;
       --bg: #f8f4ec;
       --surface: #ffffff;
       --ink: #142622;
@@ -21,7 +22,10 @@
       --code-ink: #e6edf3;
     }
     * { box-sizing: border-box; }
-    html { scroll-behavior: smooth; }
+    html {
+      scroll-behavior: smooth;
+      scroll-padding-top: calc(var(--header-offset) + 16px);
+    }
     body {
       margin: 0;
       font: 16px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
@@ -86,6 +90,7 @@
       letter-spacing: -0.035em;
     }
     .lead { max-width: 68ch; color: var(--muted); font-size: 1.06rem; margin: 0 0 22px; }
+    main[id], section[id], .panel[id] { scroll-margin-top: calc(var(--header-offset) + 16px); }
     .panel {
       background: var(--surface);
       border: 1px solid var(--line);
@@ -93,7 +98,6 @@
       padding: 20px;
       margin-top: 24px;
       min-width: 0;
-      scroll-margin-top: 120px;
     }
     .sim-grid {
       display: grid;
@@ -128,6 +132,33 @@
       border-radius: 10px;
       margin-bottom: 12px;
       font: 700 14px/1.4 ui-monospace, Menlo, monospace;
+    }
+    .sim-summary {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      padding: 10px 14px;
+      border-radius: 10px;
+      font: 700 13px/1.4 ui-monospace, Menlo, monospace;
+      transition: background-color 180ms ease, border-color 180ms ease, color 180ms ease;
+    }
+    .scroll-hint {
+      margin: 6px 0 0;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .copy-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .copy-status {
+      font-size: 12px;
+      color: var(--muted);
+      overflow-wrap: anywhere;
     }
     .st-fail { background: var(--danger-soft); color: var(--danger); border: 1px solid #fdba74; }
     .st-pass { background: var(--ok-soft); color: var(--ok); border: 1px solid #a7f3d0; }
@@ -174,9 +205,6 @@
     @media (max-width: 960px) {
       .sim-grid, .row-2 { grid-template-columns: minmax(0, 1fr); }
     }
-    @media (max-width: 600px) {
-      .panel { scroll-margin-top: 176px; }
-    }
     @media (prefers-reduced-motion: reduce) {
       html { scroll-behavior: auto; }
       *, *::before, *::after { transition: none !important; animation: none !important; }
@@ -204,6 +232,10 @@
       <h2 id="sim-heading" style="margin:0 0 14px;font-size:1.25rem;" data-i18n="simHeading">Interactive Failure Simulator</h2>
       <div class="sim-grid">
         <div class="toggle-list">
+          <div id="sim-summary" class="sim-summary st-fail" role="status" aria-live="polite">
+            <span id="sim-summary-state">FAIL · exit 1</span>
+            <span id="sim-summary-counts">1 error · 1 orphan</span>
+          </div>
           <label class="toggle-card">
             <input type="checkbox" id="flt-missing" checked>
             <span><span class="toggle-title" data-i18n="tMissing">Missing attachment (photos/portrait.jpg)</span><span class="toggle-desc" data-i18n="dMissing">Row id=p-03 points to a file dropped during sync.</span></span>
@@ -232,6 +264,7 @@
             <span>Database integrity: ok</span>
           </div>
           <pre id="term-out" aria-live="polite"></pre>
+          <p class="scroll-hint" data-i18n="scrollHint">Scroll horizontally on narrow screens to view full output.</p>
         </div>
       </div>
     </section>
@@ -264,9 +297,12 @@
           <button class="btn tab" type="button" role="tab" aria-selected="false" data-tab="cli">CLI commands</button>
           <button class="btn tab" type="button" role="tab" aria-selected="false" data-tab="gha">Nightly YAML</button>
         </div>
-        <button class="btn btn-primary" id="copy-btn" type="button" data-i18n="copy">Copy</button>
+        <div class="copy-group">
+          <span id="copy-status" class="copy-status" role="status" aria-live="polite"></span>
+          <button class="btn btn-primary" id="copy-btn" type="button" data-i18n="copy">Copy</button>
+        </div>
       </div>
-      <pre id="cfg-out"></pre>
+      <pre id="cfg-out" tabindex="-1"></pre>
     </section>
   </main>
 
@@ -300,6 +336,9 @@
         lblDb: 'Live SQLite DB path',
         copy: 'Copy',
         copied: 'Copied',
+        manualCopy: 'Select & copy',
+        copyBlocked: 'Clipboard blocked — text selected, press Ctrl/Cmd+C',
+        scrollHint: 'Scroll horizontally on narrow screens to view full output.',
         langBtn: '中文'
       },
       zh: {
@@ -325,12 +364,57 @@
         lblDb: '线上 SQLite 路径',
         copy: '复制',
         copied: '已复制',
+        manualCopy: '手动复制',
+        copyBlocked: '无法自动写入剪贴板，已选中内容，请手动复制',
+        scrollHint: '窄屏可左右滑动查看完整日志。',
         langBtn: 'EN'
       }
     };
 
-    let lang = 'en';
+    const langParam = new URLSearchParams(location.search).get('lang');
+    let lang = (langParam === 'zh' || langParam === 'en')
+      ? langParam
+      : ((navigator.language || '').toLowerCase().startsWith('zh') ? 'zh' : 'en');
     let activeTab = 'json';
+    let copyResetTimer = null;
+
+    function syncHeaderOffset() {
+      const header = document.querySelector('header');
+      if (!header) return;
+      const height = Math.ceil(header.getBoundingClientRect().height);
+      if (height > 0) {
+        document.documentElement.style.setProperty('--header-offset', `${height}px`);
+      }
+    }
+
+    function ensureHashVisible() {
+      if (!location.hash) return;
+      const header = document.querySelector('header');
+      if (!header) return;
+      const headerBottom = header.getBoundingClientRect().bottom;
+      if (location.hash === '#top') {
+        const h1 = document.querySelector('h1');
+        if (h1 && h1.getBoundingClientRect().top < headerBottom) {
+          window.scrollTo({ top: 0, behavior: 'auto' });
+        }
+        return;
+      }
+      const target = document.getElementById(location.hash.slice(1));
+      if (target && target.getBoundingClientRect().top < headerBottom) {
+        target.scrollIntoView({ block: 'start', behavior: 'auto' });
+      }
+    }
+
+    function clearCopyFeedback() {
+      if (copyResetTimer) {
+        clearTimeout(copyResetTimer);
+        copyResetTimer = null;
+      }
+      const btn = document.getElementById('copy-btn');
+      const status = document.getElementById('copy-status');
+      if (btn) btn.textContent = I18N[lang].copy;
+      if (status) status.textContent = '';
+    }
 
     function renderSim() {
       const missing = document.getElementById('flt-missing').checked;
@@ -343,11 +427,21 @@
       const bad = (missing ? 1 : 0) + (hash ? 1 : 0) + (escape ? 1 : 0);
       const okCount = total - bad;
       const mismatches = (missing ? 1 : 0) + (hash ? 1 : 0);
+      const orphanCount = orphan ? 1 : 0;
       const failed = bad > 0 || (strict && orphan);
+      const stateLabel = failed ? 'FAIL · exit 1' : 'PASS · exit 0';
+      const countsLabel = lang === 'zh'
+        ? `${bad} 项异常 · ${orphanCount} 孤儿`
+        : `${bad} error${bad === 1 ? '' : 's'} · ${orphanCount} orphan${orphanCount === 1 ? '' : 's'}`;
+
+      const summary = document.getElementById('sim-summary');
+      summary.className = 'sim-summary ' + (failed ? 'st-fail' : 'st-pass');
+      document.getElementById('sim-summary-state').textContent = stateLabel;
+      document.getElementById('sim-summary-counts').textContent = countsLabel;
 
       const banner = document.getElementById('status-banner');
       banner.className = 'status-banner ' + (failed ? 'st-fail' : 'st-pass');
-      document.getElementById('status-text').textContent = failed ? 'FAIL · exit 1' : 'PASS · exit 0';
+      document.getElementById('status-text').textContent = stateLabel;
 
       const lines = [
         `${failed ? 'FAIL' : 'PASS'}  demo (simulated) (3 ms)`,
@@ -409,8 +503,10 @@
         el.textContent = dict[el.dataset.i18n];
       });
       document.getElementById('lang-btn').textContent = dict.langBtn;
+      clearCopyFeedback();
       renderSim();
       renderConfig();
+      syncHeaderOffset();
     }
 
     ['flt-missing', 'flt-hash', 'flt-escape', 'flt-orphan', 'flt-strict']
@@ -418,17 +514,62 @@
     ['cfg-table', 'cfg-col', 'cfg-min', 'cfg-db']
       .forEach((id) => document.getElementById(id).addEventListener('input', renderConfig));
     document.querySelectorAll('.tab').forEach((t) => {
-      t.addEventListener('click', () => { activeTab = t.dataset.tab; renderConfig(); });
+      t.addEventListener('click', () => {
+        activeTab = t.dataset.tab;
+        clearCopyFeedback();
+        renderConfig();
+      });
     });
     document.getElementById('lang-btn').addEventListener('click', () => { lang = lang === 'en' ? 'zh' : 'en'; applyLang(); });
     document.getElementById('copy-btn').addEventListener('click', async () => {
       const btn = document.getElementById('copy-btn');
-      try { await navigator.clipboard.writeText(currentConfig()); } catch {}
-      btn.textContent = I18N[lang].copied;
-      setTimeout(() => { btn.textContent = I18N[lang].copy; }, 1400);
+      const status = document.getElementById('copy-status');
+      const pre = document.getElementById('cfg-out');
+      const dict = I18N[lang];
+      if (copyResetTimer) {
+        clearTimeout(copyResetTimer);
+        copyResetTimer = null;
+      }
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+        try {
+          await navigator.clipboard.writeText(currentConfig());
+          btn.textContent = dict.copied;
+          status.textContent = '';
+          copyResetTimer = setTimeout(() => {
+            btn.textContent = I18N[lang].copy;
+            copyResetTimer = null;
+          }, 1600);
+          return;
+        } catch {}
+      }
+      const range = document.createRange();
+      range.selectNodeContents(pre);
+      const sel = window.getSelection();
+      if (sel) {
+        sel.removeAllRanges();
+        sel.addRange(range);
+      }
+      pre.focus({ preventScroll: true });
+      btn.textContent = dict.manualCopy;
+      status.textContent = dict.copyBlocked;
     });
 
     applyLang();
+    syncHeaderOffset();
+    ensureHashVisible();
+    window.addEventListener('resize', syncHeaderOffset);
+    window.addEventListener('hashchange', () => {
+      syncHeaderOffset();
+      ensureHashVisible();
+    });
+    window.addEventListener('load', () => {
+      syncHeaderOffset();
+      ensureHashVisible();
+    });
+    if (window.ResizeObserver) {
+      const header = document.querySelector('header');
+      if (header) new ResizeObserver(syncHeaderOffset).observe(header);
+    }
   </script>
 </body>
 </html>

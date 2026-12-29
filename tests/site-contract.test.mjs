@@ -1,0 +1,45 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const html = fs.readFileSync(path.join(root, 'site', 'index.html'), 'utf8');
+
+test('site honors explicit ?lang= query parameter before browser locale', () => {
+  assert.match(html, /new URLSearchParams\(location\.search\)\.get\('lang'\)/);
+  assert.match(html, /langParam === 'zh' \|\| langParam === 'en'/);
+  assert.match(html, /navigator\.language/);
+});
+
+test('site uses dynamic --header-offset and protects #top hash visibility', () => {
+  assert.match(html, /--header-offset:\s*72px/);
+  assert.match(html, /scroll-padding-top:\s*calc\(var\(--header-offset\)\s*\+\s*16px\)/);
+  assert.match(html, /scroll-margin-top:\s*calc\(var\(--header-offset\)\s*\+\s*16px\)/);
+  assert.match(html, /function syncHeaderOffset\(\)/);
+  assert.match(html, /new ResizeObserver\(syncHeaderOffset\)/);
+  assert.match(html, /location\.hash === '#top'/);
+  assert.doesNotMatch(html, /scroll-margin-top:\s*176px/);
+});
+
+test('site clipboard handler reports honest status on failure or missing API', () => {
+  assert.match(html, /<span id="copy-status"[^>]*role="status"[^>]*aria-live="polite"><\/span>/);
+  assert.match(html, /<pre id="cfg-out" tabindex="-1"><\/pre>/);
+  assert.match(html, /navigator\.clipboard && typeof navigator\.clipboard\.writeText === 'function'/);
+  assert.match(html, /await navigator\.clipboard\.writeText\(currentConfig\(\)\);\s*btn\.textContent = dict\.copied;/);
+  assert.match(html, /Clipboard blocked — text selected, press Ctrl\/Cmd\+C/);
+  assert.match(html, /无法自动写入剪贴板，已选中内容，请手动复制/);
+  assert.match(html, /Select & copy/);
+  assert.match(html, /手动复制/);
+});
+
+test('sqlite-restore-drill renders compact live summary banner above toggles and scroll hint', () => {
+  const summaryIdx = html.indexOf('id="sim-summary"');
+  const firstToggleIdx = html.indexOf('id="flt-missing"');
+  assert.ok(summaryIdx > -1 && firstToggleIdx > summaryIdx, '#sim-summary must appear before first toggle');
+  assert.match(html, /id="sim-summary-state"/);
+  assert.match(html, /id="sim-summary-counts"/);
+  assert.match(html, /项异常 · .*孤儿/);
+  assert.match(html, /scroll-hint/);
+});
