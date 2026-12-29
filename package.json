@@ -5,7 +5,7 @@
   "type": "module",
   "license": "MIT",
   "bin": {
-    "sqlite-restore-drill": "./bin/sqlite-restore-drill.mjs"
+    "sqlite-restore-drill": "bin/sqlite-restore-drill.mjs"
   },
   "files": [
     "bin",
@@ -39,7 +39,7 @@
   ],
   "repository": {
     "type": "git",
-    "url": "https://github.com/qiaoxun08/sqlite-restore-drill.git"
+    "url": "git+https://github.com/qiaoxun08/sqlite-restore-drill.git"
   },
   "homepage": "https://github.com/qiaoxun08/sqlite-restore-drill",
   "bugs": {

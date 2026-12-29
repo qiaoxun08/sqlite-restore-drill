@@ -390,9 +390,9 @@
         }, null, 2);
       }
       if (activeTab === 'cli') {
-        return `# 1. WAL-safe snapshot + SHA-256 manifest\nnpx github:qiaoxun08/sqlite-restore-drill snapshot \\\n  --db ${db} --assets ./data/uploads --out ./backups/latest\n\n# 2. Verify in isolated temp directory\nnpx github:qiaoxun08/sqlite-restore-drill drill \\\n  --backup ./backups/latest --config ./restore-drill.json${strict ? ' --strict-orphans' : ''} \\\n  --report-md ./restore-report.md --restore-to ./verified-restore`;
+        return `# 1. WAL-safe snapshot + SHA-256 manifest\nnpx sqlite-restore-drill snapshot \\\n  --db ${db} --assets ./data/uploads --out ./backups/latest\n\n# 2. Verify in isolated temp directory\nnpx sqlite-restore-drill drill \\\n  --backup ./backups/latest --config ./restore-drill.json${strict ? ' --strict-orphans' : ''} \\\n  --report-md ./restore-report.md --restore-to ./verified-restore`;
       }
-      return `name: Nightly SQLite Restore Drill\non:\n  schedule:\n    - cron: '0 3 * * *'\n  workflow_dispatch:\njobs:\n  drill:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n      - uses: actions/setup-node@v4\n        with: { node-version: 22 }\n      - run: npx github:qiaoxun08/sqlite-restore-drill drill --backup ./backups/latest --config ./restore-drill.json --report-md ./restore-report.md`;
+      return `name: Nightly SQLite Restore Drill\non:\n  schedule:\n    - cron: '0 3 * * *'\n  workflow_dispatch:\njobs:\n  drill:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n      - uses: actions/setup-node@v4\n        with: { node-version: 22 }\n      - run: npx sqlite-restore-drill drill --backup ./backups/latest --config ./restore-drill.json --report-md ./restore-report.md`;
     }
 
     function renderConfig() {

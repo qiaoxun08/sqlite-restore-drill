@@ -12,10 +12,10 @@
 
 ```bash
 # Fails with exit code 1 because photos/portrait.jpg is missing
-npx github:qiaoxun08/sqlite-restore-drill demo
+npx sqlite-restore-drill demo
 
 # Verified backup exits 0
-npx github:qiaoxun08/sqlite-restore-drill demo --fixed
+npx sqlite-restore-drill demo --fixed
 ```
 
 1. **Database passes** — `PRAGMA integrity_check` and `PRAGMA foreign_key_check` both return `ok`.
@@ -26,16 +26,16 @@ npx github:qiaoxun08/sqlite-restore-drill demo --fixed
 
 ```bash
 # 1. WAL-safe snapshot + SHA-256 manifest
-npx github:qiaoxun08/sqlite-restore-drill snapshot \
+npx sqlite-restore-drill snapshot \
   --db ./data/app.db \
   --assets ./data/uploads \
   --out ./backups/latest
 
 # 2. Generate a starter verification config
-npx github:qiaoxun08/sqlite-restore-drill init --out restore-drill.json
+npx sqlite-restore-drill init --out restore-drill.json
 
 # 3. Verify in an isolated temp dir, emit Markdown summary, or export only if PASS
-npx github:qiaoxun08/sqlite-restore-drill drill \
+npx sqlite-restore-drill drill \
   --backup ./backups/latest \
   --config ./restore-drill.json \
   --report-md ./restore-report.md \
@@ -114,4 +114,4 @@ Run `npm test` to verify all 11 tests covering WAL recovery, tampering, symlink 
 
 [Architecture](ARCHITECTURE.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Changelog](CHANGELOG.md) · [MIT](LICENSE)
 
-[![CI](https://github.com/qiaoxun08/sqlite-restore-drill/actions/workflows/ci.yml/badge.svg)](https://github.com/qiaoxun08/sqlite-restore-drill/actions/workflows/ci.yml) [![MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![CI](https://github.com/qiaoxun08/sqlite-restore-drill/actions/workflows/ci.yml/badge.svg)](https://github.com/qiaoxun08/sqlite-restore-drill/actions/workflows/ci.yml) [![npm](https://img.shields.io/npm/v/sqlite-restore-drill.svg)](https://www.npmjs.com/package/sqlite-restore-drill) [![MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)

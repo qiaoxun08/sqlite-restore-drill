@@ -12,10 +12,10 @@
 
 ```bash
 # 缺失 photos/portrait.jpg，退出码为 1
-npx github:qiaoxun08/sqlite-restore-drill demo
+npx sqlite-restore-drill demo
 
 # 修复后的完整备份，退出码为 0
-npx github:qiaoxun08/sqlite-restore-drill demo --fixed
+npx sqlite-restore-drill demo --fixed
 ```
 
 1. **数据库本身通过** — `PRAGMA integrity_check` 与 `PRAGMA foreign_key_check` 均为 `ok`。
@@ -26,16 +26,16 @@ npx github:qiaoxun08/sqlite-restore-drill demo --fixed
 
 ```bash
 # 1. 创建 WAL 安全快照和 SHA-256 清单
-npx github:qiaoxun08/sqlite-restore-drill snapshot \
+npx sqlite-restore-drill snapshot \
   --db ./data/app.db \
   --assets ./data/uploads \
   --out ./backups/latest
 
 # 2. 生成检查配置文件
-npx github:qiaoxun08/sqlite-restore-drill init --out restore-drill.json
+npx sqlite-restore-drill init --out restore-drill.json
 
 # 3. 隔离演练，输出 Markdown 报告，并在全部通过时导出到空目录
-npx github:qiaoxun08/sqlite-restore-drill drill \
+npx sqlite-restore-drill drill \
   --backup ./backups/latest \
   --config ./restore-drill.json \
   --report-md ./restore-report.md \
@@ -114,4 +114,4 @@ Markdown 报告样例见 [docs/sample-report.md](docs/sample-report.md)，Agent 
 
 [架构](ARCHITECTURE.md) · [贡献指南](CONTRIBUTING.md) · [安全反馈](SECURITY.md) · [更新记录](CHANGELOG.md) · [MIT](LICENSE)
 
-[![CI](https://github.com/qiaoxun08/sqlite-restore-drill/actions/workflows/ci.yml/badge.svg)](https://github.com/qiaoxun08/sqlite-restore-drill/actions/workflows/ci.yml) [![MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![CI](https://github.com/qiaoxun08/sqlite-restore-drill/actions/workflows/ci.yml/badge.svg)](https://github.com/qiaoxun08/sqlite-restore-drill/actions/workflows/ci.yml) [![npm](https://img.shields.io/npm/v/sqlite-restore-drill.svg)](https://www.npmjs.com/package/sqlite-restore-drill) [![MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
