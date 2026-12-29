@@ -186,7 +186,7 @@
     }
     .sim-grid {
       display: grid;
-      grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr);
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.55fr);
       gap: 20px;
       align-items: start;
     }
@@ -347,12 +347,24 @@
       gap: 12px;
       flex-wrap: wrap;
     }
+    #sim-output {
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      font-size: 12.5px;
+    }
+    @media (min-width: 900px) {
+      .scroll-hint { display: none; }
+    }
     @media (max-width: 960px) {
       .sim-grid, .row-2 { grid-template-columns: minmax(0, 1fr); }
     }
+    @media (max-width: 600px) {
+      .nav { padding: 8px 14px; gap: 6px; }
+      .nav-jump { display: none; }
+      .nav-actions { width: 100%; justify-content: space-between; gap: 6px; }
+      .nav-actions .btn { padding: 6px 12px; font-size: 13px; min-height: 40px; }
+    }
     @media (max-width: 520px) {
-      .nav { padding: 10px 16px; gap: 8px; }
-      .nav-actions .btn { padding: 8px 12px; font-size: 13px; }
       main { padding: 28px 16px 48px; }
       .panel { padding: 18px; border-radius: 20px; }
     }
@@ -368,7 +380,7 @@
       <a class="brand" href="#top"><span class="dot" aria-hidden="true"></span>sqlite-restore-drill</a>
       <div class="nav-actions">
         <a class="btn" id="home-link" href="https://xunqiao.xyz/" data-i18n="navHome">← Xunqiao</a>
-        <a class="btn" href="#config" data-i18n="navCfg">Config builder</a>
+        <a class="btn nav-jump" href="#config" data-i18n="navCfg">Config builder</a>
         <a class="btn" href="https://github.com/qiaoxun08/sqlite-restore-drill">GitHub ↗</a>
         <button class="btn" id="theme-btn" type="button" aria-label="Switch to dark mode">☾ Dark</button>
         <button class="btn" id="lang-btn" type="button" aria-label="Switch language">中文</button>
