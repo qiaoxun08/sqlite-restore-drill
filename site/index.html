@@ -55,6 +55,8 @@
     .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; color: var(--ink); }
     .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accent); display: inline-block; }
     .nav-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    #home-link { white-space: nowrap; color: var(--muted); }
+    #home-link:hover { color: var(--ink); }
     .btn {
       appearance: none;
       font: inherit;
@@ -216,6 +218,7 @@
     <div class="nav">
       <a class="brand" href="#top"><span class="dot" aria-hidden="true"></span>sqlite-restore-drill</a>
       <div class="nav-actions">
+        <a class="btn" id="home-link" href="https://xunqiao.xyz/" data-i18n="navHome">← Xunqiao</a>
         <a class="btn" href="#config" data-i18n="navCfg">Config builder</a>
         <a class="btn" href="https://github.com/qiaoxun08/sqlite-restore-drill">GitHub ↗</a>
         <button class="btn" id="lang-btn" type="button" aria-label="Switch language">中文</button>
@@ -314,6 +317,7 @@
   <script>
     const I18N = {
       en: {
+        navHome: '← Xunqiao',
         navCfg: 'Config builder',
         kicker: 'SQLite Backup Verification',
         title: 'Your DB opens fine. Are the photos still there?',
@@ -342,6 +346,7 @@
         langBtn: '中文'
       },
       zh: {
+        navHome: '← 寻桥',
         navCfg: '配置生成器',
         kicker: 'SQLite 备份恢复校验',
         title: '库能打开，但里面引用的照片还在吗？',
@@ -553,6 +558,10 @@
       btn.textContent = dict.manualCopy;
       status.textContent = dict.copyBlocked;
     });
+
+    const isLocalBundle = (location.hostname === '127.0.0.1' || location.hostname === 'localhost') && location.port === '4191';
+    const homeLink = document.getElementById('home-link');
+    if (homeLink) homeLink.href = isLocalBundle ? 'http://127.0.0.1:3010/' : 'https://xunqiao.xyz/';
 
     applyLang();
     syncHeaderOffset();

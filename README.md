@@ -1,6 +1,6 @@
-[![sqlite-restore-drill — Prove SQLite snapshots and linked uploads survive restore](assets/cover.png)](https://qiaoxun08.github.io/sqlite-restore-drill/)
+[![sqlite-restore-drill — Prove SQLite snapshots and linked uploads survive restore](assets/cover.png)](https://demo.xunqiao.xyz/sqlite-restore-drill/?lang=en)
 
-[Interactive simulator](https://qiaoxun08.github.io/sqlite-restore-drill/) · [Reproduce failure](#reproduce-the-missing-photo-failure) · [Snapshot & drill](#snapshot-drill-and-restore) · [Sample report](docs/sample-report.md) · [Nightly CI](examples/nightly-drill.yml) · [简体中文](README_CN.md)
+[Interactive simulator](https://demo.xunqiao.xyz/sqlite-restore-drill/?lang=en) ([GitHub Pages overseas backup](https://qiaoxun08.github.io/sqlite-restore-drill/)) · [Reproduce failure](#reproduce-the-missing-photo-failure) · [Snapshot & drill](#snapshot-drill-and-restore) · [Sample report](docs/sample-report.md) · [Nightly CI](examples/nightly-drill.yml) · [All projects](https://xunqiao.xyz/projects) · [简体中文](README_CN.md)
 
 `PRAGMA integrity_check` returns `ok`, yet `photos/portrait.jpg` is missing from the backup. `sqlite-restore-drill` takes a WAL-safe snapshot (`VACUUM INTO`), replays copied `-wal` frames in an isolated temp directory, locks the connection to `query_only = ON`, and checks every linked local attachment against the database rows. Zero runtime dependencies, Node.js 22.13+.
 

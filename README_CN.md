@@ -1,6 +1,6 @@
-[![sqlite-restore-drill — 验证 SQLite 备份与关联附件在恢复后依然完整](assets/cover.png)](https://qiaoxun08.github.io/sqlite-restore-drill/)
+[![sqlite-restore-drill — 验证 SQLite 备份与关联附件在恢复后依然完整](assets/cover.png)](https://demo.xunqiao.xyz/sqlite-restore-drill/?lang=zh)
 
-[在线模拟器](https://qiaoxun08.github.io/sqlite-restore-drill/) · [复现故障](#复现库能打开但照片丢了) · [快照与演练](#快照演练与导出) · [示例报告](docs/sample-report.md) · [定时巡检](examples/nightly-drill.yml) · [English](README.md)
+[在线模拟器](https://demo.xunqiao.xyz/sqlite-restore-drill/?lang=zh)（[GitHub Pages 海外备用](https://qiaoxun08.github.io/sqlite-restore-drill/)） · [复现故障](#复现库能打开但照片丢了) · [快照与演练](#快照演练与导出) · [示例报告](docs/sample-report.md) · [定时巡检](examples/nightly-drill.yml) · [更多项目](https://xunqiao.xyz/projects) · [English](README.md)
 
 `PRAGMA integrity_check` 返回 `ok`，但数据库记录里引用的 `photos/portrait.jpg` 其实丢了。`sqlite-restore-drill` 用零运行时依赖的 Node.js 22.13+ 做 WAL 安全快照（`VACUUM INTO`），在隔离临时目录回放 `-wal` 后锁定 `query_only = ON`，同时核对数据库完整性和本地附件文件是否齐全、未篡改、未越界。
 
