@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 320" width="960" height="320" role="img" aria-label="sqlite-restore-drill pipeline diagram">
+  <rect width="960" height="320" rx="18" fill="#0f172a"/>
+  <rect x="24" y="24" width="912" height="272" rx="12" fill="none" stroke="#1e293b" stroke-width="2"/>
+  <text x="56" y="68" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="18" font-weight="700" fill="#f8fafc">sqlite-restore-drill</text>
+  <text x="292" y="68" font-family="system-ui, -apple-system, sans-serif" font-size="15" fill="#94a3b8">SQLite backup + local attachment reconciliation</text>
+
+  <!-- Box 1 -->
+  <rect x="56" y="108" width="184" height="122" rx="12" fill="#1e293b" stroke="#334155" stroke-width="1.5"/>
+  <text x="76" y="142" font-family="ui-monospace, monospace" font-size="12" fill="#38bdf8">01 / LIVE APP</text>
+  <text x="76" y="170" font-family="system-ui, sans-serif" font-size="16" font-weight="700" fill="#f8fafc">SQLite (WAL)</text>
+  <text x="76" y="196" font-family="ui-monospace, monospace" font-size="12" fill="#cbd5e1">+ ./uploads/*</text>
+  <text x="76" y="214" font-family="ui-monospace, monospace" font-size="11" fill="#64748b">photos / docs / media</text>
+
+  <!-- Arrow 1 -->
+  <path d="M248 169 H278" stroke="#38bdf8" stroke-width="2.5" stroke-linecap="round"/>
+  <path d="M270 162 L279 169 L270 176" fill="none" stroke="#38bdf8" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- Box 2 -->
+  <rect x="288" y="108" width="194" height="122" rx="12" fill="#1e293b" stroke="#334155" stroke-width="1.5"/>
+  <text x="308" y="142" font-family="ui-monospace, monospace" font-size="12" fill="#a78bfa">02 / SNAPSHOT</text>
+  <text x="308" y="170" font-family="system-ui, sans-serif" font-size="16" font-weight="700" fill="#f8fafc">VACUUM INTO</text>
+  <text x="308" y="196" font-family="ui-monospace, monospace" font-size="12" fill="#cbd5e1">+ manifest.json</text>
+  <text x="308" y="214" font-family="ui-monospace, monospace" font-size="11" fill="#64748b">SHA-256 per file</text>
+
+  <!-- Arrow 2 -->
+  <path d="M490 169 H520" stroke="#a78bfa" stroke-width="2.5" stroke-linecap="round"/>
+  <path d="M512 162 L521 169 L512 176" fill="none" stroke="#a78bfa" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- Box 3 -->
+  <rect x="530" y="108" width="204" height="122" rx="12" fill="#1e293b" stroke="#334155" stroke-width="1.5"/>
+  <text x="550" y="142" font-family="ui-monospace, monospace" font-size="12" fill="#fbbf24">03 / TEMP DRILL</text>
+  <text x="550" y="170" font-family="system-ui, sans-serif" font-size="16" font-weight="700" fill="#f8fafc">Isolated Copy</text>
+  <text x="550" y="196" font-family="ui-monospace, monospace" font-size="12" fill="#cbd5e1">integrity + FK check</text>
+  <text x="550" y="214" font-family="ui-monospace, monospace" font-size="11" fill="#64748b">missing / escape / orphan</text>
+
+  <!-- Arrow 3 -->
+  <path d="M742 169 H772" stroke="#34d399" stroke-width="2.5" stroke-linecap="round"/>
+  <path d="M764 162 L773 169 L764 176" fill="none" stroke="#34d399" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- Box 4 -->
+  <rect x="782" y="108" width="122" height="122" rx="12" fill="#142921" stroke="#34d399" stroke-width="1.8"/>
+  <text x="802" y="142" font-family="ui-monospace, monospace" font-size="12" fill="#34d399">04 / GATE</text>
+  <text x="802" y="172" font-family="ui-monospace, monospace" font-size="22" font-weight="800" fill="#6ee7b7">exit 0</text>
+  <text x="802" y="198" font-family="ui-monospace, monospace" font-size="13" font-weight="700" fill="#fda4af">exit 1</text>
+  <text x="802" y="216" font-family="ui-monospace, monospace" font-size="11" fill="#94a3b8">CI / cron</text>
+
+  <text x="56" y="268" font-family="ui-monospace, monospace" font-size="13" fill="#e2e8f0">$ npx sqlite-restore-drill demo</text>
+  <text x="360" y="268" font-family="ui-monospace, monospace" font-size="13" fill="#fda4af">FAIL · integrity ok · 1 missing photo (photos/portrait.jpg)</text>
+</svg>

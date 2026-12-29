@@ -1,0 +1,21 @@
+{
+  "assetChecks": [
+    {
+      "name": "photos",
+      "query": "SELECT id, file_path AS path, bytes, sha256 FROM photos",
+      "idColumn": "id",
+      "pathColumn": "path",
+      "bytesColumn": "bytes",
+      "sha256Column": "sha256"
+    }
+  ],
+  "assertions": [
+    {
+      "name": "at least 1 photo row",
+      "query": "SELECT COUNT(*) AS count FROM photos",
+      "minValue": 1
+    }
+  ],
+  "checkOrphans": true,
+  "strictOrphans": false
+}

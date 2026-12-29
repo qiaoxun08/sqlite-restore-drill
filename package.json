@@ -1,0 +1,49 @@
+{
+  "name": "sqlite-restore-drill",
+  "version": "0.1.0",
+  "description": "Verify SQLite backups and linked local attachments in an isolated temp directory before you need them.",
+  "type": "module",
+  "license": "MIT",
+  "bin": {
+    "sqlite-restore-drill": "./bin/sqlite-restore-drill.mjs"
+  },
+  "files": [
+    "bin",
+    "src",
+    "examples",
+    "assets",
+    "SKILL.md",
+    "README.md",
+    "README_CN.md",
+    "LICENSE",
+    "CHANGELOG.md",
+    "CONTRIBUTING.md",
+    "SECURITY.md"
+  ],
+  "scripts": {
+    "test": "node --test tests/*.test.mjs",
+    "demo": "node bin/sqlite-restore-drill.mjs demo",
+    "check": "npm test"
+  },
+  "keywords": [
+    "sqlite",
+    "backup",
+    "restore-drill",
+    "self-hosted",
+    "integrity-check",
+    "wal",
+    "cli",
+    "agent-skill"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/qiaoxun08/sqlite-restore-drill.git"
+  },
+  "homepage": "https://github.com/qiaoxun08/sqlite-restore-drill",
+  "bugs": {
+    "url": "https://github.com/qiaoxun08/sqlite-restore-drill/issues"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

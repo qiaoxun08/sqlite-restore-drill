@@ -1,0 +1,17 @@
+name: Nightly SQLite Restore Drill
+
+on:
+  schedule:
+    - cron: '0 3 * * *'
+  workflow_dispatch:
+
+jobs:
+  drill:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Run restore drill on latest backup snapshot
+        run: npx sqlite-restore-drill drill --backup ./backups/latest --config ./examples/restore-drill.json
