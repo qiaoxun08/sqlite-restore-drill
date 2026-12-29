@@ -1,10 +1,7 @@
 #!/usr/bin/env node
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
-import { runDemo } from '../src/demo.mjs';
-import { runRestoreDrill } from '../src/drill.mjs';
 import { formatMarkdownReport, formatReport } from '../src/format.mjs';
-import { createSnapshot } from '../src/snapshot.mjs';
 
 const VERSION = '0.1.0';
 const USAGE = `sqlite-restore-drill v${VERSION}
@@ -63,6 +60,16 @@ function writeMdReport(filePath, report, title) {
   writeFileSync(abs, formatMarkdownReport(report, { title }), 'utf8');
 }
 
+async function ensureSqlite() {
+  try {
+    await import('node:sqlite');
+  } catch {
+    console.error(`sqlite-restore-drill requires Node.js >=22.13.0 for built-in node:sqlite (current: ${process.version}).`);
+    console.error('Upgrade Node or run: nvm use 22');
+    process.exit(2);
+  }
+}
+
 async function main() {
   const args = process.argv.slice(2);
   if (args.length === 0 || args.includes('--help') || args.includes('-h')) {
@@ -77,6 +84,8 @@ async function main() {
   const { command, flags } = parseArgs(args);
 
   if (command === 'demo') {
+    await ensureSqlite();
+    const { runDemo } = await import('../src/demo.mjs');
     const { mode, report } = runDemo({ fixed: Boolean(flags.fixed) });
     if (typeof flags['report-md'] === 'string') {
       writeMdReport(flags['report-md'], report, `demo (${mode})`);
@@ -122,6 +131,8 @@ async function main() {
   }
 
   if (command === 'snapshot') {
+    await ensureSqlite();
+    const { createSnapshot } = await import('../src/snapshot.mjs');
     if (typeof flags.db !== 'string' || typeof flags.out !== 'string') {
       throw new Error('snapshot requires --db <file> and --out <dir>.');
     }
@@ -143,6 +154,8 @@ async function main() {
   }
 
   if (command === 'drill') {
+    await ensureSqlite();
+    const { runRestoreDrill } = await import('../src/drill.mjs');
     if (typeof flags.backup !== 'string') {
       throw new Error('drill requires --backup <db-or-dir>.');
     }

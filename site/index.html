@@ -1,0 +1,434 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>sqlite-restore-drill · Failure Simulator</title>
+  <style>
+    :root {
+      --bg: #f8f4ec;
+      --surface: #ffffff;
+      --ink: #142622;
+      --muted: #475569;
+      --line: #d6d0c4;
+      --accent: #115e59;
+      --accent-soft: #f0fdfa;
+      --danger: #9a3412;
+      --danger-soft: #fff7ed;
+      --ok: #047857;
+      --ok-soft: #ecfdf5;
+      --code-bg: #0d1117;
+      --code-ink: #e6edf3;
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      font: 16px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      color: var(--ink);
+      background: var(--bg);
+    }
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      background: rgba(255, 255, 255, 0.96);
+      border-bottom: 1px solid var(--line);
+    }
+    .nav {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 12px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; color: var(--ink); }
+    .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accent); display: inline-block; }
+    .nav-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .btn {
+      appearance: none;
+      font: inherit;
+      font-size: 14px;
+      font-weight: 600;
+      min-height: 40px;
+      padding: 8px 14px;
+      border-radius: 8px;
+      border: 1px solid var(--line);
+      background: var(--surface);
+      color: var(--ink);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      text-decoration: none;
+    }
+    .btn:hover { border-color: var(--ink); text-decoration: none; }
+    .btn-primary { background: var(--ink); color: #ffffff; border-color: var(--ink); }
+    .btn-primary:hover { background: var(--accent); border-color: var(--accent); }
+    main { max-width: 1120px; margin: 0 auto; padding: 36px 20px 64px; }
+    .kicker {
+      font: 700 12px/1.2 ui-monospace, Menlo, monospace;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--accent);
+      margin-bottom: 12px;
+    }
+    h1 {
+      margin: 0 0 12px;
+      font-size: clamp(2rem, 4.4vw, 3.1rem);
+      line-height: 1.08;
+      letter-spacing: -0.035em;
+    }
+    .lead { max-width: 68ch; color: var(--muted); font-size: 1.06rem; margin: 0 0 22px; }
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 20px;
+      margin-top: 24px;
+      min-width: 0;
+      scroll-margin-top: 120px;
+    }
+    .sim-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr);
+      gap: 20px;
+      align-items: start;
+    }
+    .sim-grid > *, .row-2 > * { min-width: 0; max-width: 100%; }
+    .toggle-list { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+    .toggle-card {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 12px 14px;
+      border-radius: 10px;
+      border: 1px solid var(--line);
+      background: #fcfaf6;
+      cursor: pointer;
+      min-width: 0;
+    }
+    .toggle-card > span { min-width: 0; flex: 1; overflow-wrap: anywhere; }
+    .toggle-card input { margin-top: 4px; width: 18px; height: 18px; flex-shrink: 0; }
+    .toggle-title { font-weight: 700; font-size: 14px; display: block; }
+    .toggle-desc { color: var(--muted); font-size: 13px; display: block; margin-top: 2px; }
+    .status-banner {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      padding: 12px 16px;
+      border-radius: 10px;
+      margin-bottom: 12px;
+      font: 700 14px/1.4 ui-monospace, Menlo, monospace;
+    }
+    .st-fail { background: var(--danger-soft); color: var(--danger); border: 1px solid #fdba74; }
+    .st-pass { background: var(--ok-soft); color: var(--ok); border: 1px solid #a7f3d0; }
+    pre {
+      margin: 0;
+      max-width: 100%;
+      padding: 16px;
+      border-radius: 10px;
+      background: var(--code-bg);
+      color: var(--code-ink);
+      font: 13px/1.62 ui-monospace, SFMono-Regular, Menlo, monospace;
+      overflow-x: auto;
+      white-space: pre;
+    }
+    .toolbar { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+    .tabs { display: flex; gap: 8px; flex-wrap: wrap; }
+    .tab[aria-selected="true"] { background: var(--accent); border-color: var(--accent); color: #ffffff; }
+    .field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; }
+    label.inline-label { font-size: 14px; font-weight: 600; }
+    input[type="text"], input[type="number"] {
+      width: 100%;
+      min-height: 42px;
+      padding: 8px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--line);
+      background: #ffffff;
+      color: var(--ink);
+      font: inherit;
+      font-size: 14px;
+    }
+    .row-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    footer {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 20px;
+      border-top: 1px solid var(--line);
+      color: var(--muted);
+      font-size: 14px;
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    @media (max-width: 960px) {
+      .sim-grid, .row-2 { grid-template-columns: minmax(0, 1fr); }
+    }
+    @media (max-width: 600px) {
+      .panel { scroll-margin-top: 176px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      *, *::before, *::after { transition: none !important; animation: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="nav">
+      <a class="brand" href="#top"><span class="dot" aria-hidden="true"></span>sqlite-restore-drill</a>
+      <div class="nav-actions">
+        <a class="btn" href="#config" data-i18n="navCfg">Config builder</a>
+        <a class="btn" href="https://github.com/qiaoxun08/sqlite-restore-drill">GitHub ↗</a>
+        <button class="btn" id="lang-btn" type="button" aria-label="Switch language">中文</button>
+      </div>
+    </div>
+  </header>
+
+  <main id="top">
+    <div class="kicker" data-i18n="kicker">SQLite Backup Verification</div>
+    <h1 data-i18n="title">Your DB opens fine. Are the photos still there?</h1>
+    <p class="lead" data-i18n="lead">Toggle real backup faults below to see how integrity_check keeps saying ok while sqlite-restore-drill catches missing, tampered, escaped, or orphan uploads.</p>
+
+    <section class="panel" aria-labelledby="sim-heading">
+      <h2 id="sim-heading" style="margin:0 0 14px;font-size:1.25rem;" data-i18n="simHeading">Interactive Failure Simulator</h2>
+      <div class="sim-grid">
+        <div class="toggle-list">
+          <label class="toggle-card">
+            <input type="checkbox" id="flt-missing" checked>
+            <span><span class="toggle-title" data-i18n="tMissing">Missing attachment (photos/portrait.jpg)</span><span class="toggle-desc" data-i18n="dMissing">Row id=p-03 points to a file dropped during sync.</span></span>
+          </label>
+          <label class="toggle-card">
+            <input type="checkbox" id="flt-hash">
+            <span><span class="toggle-title" data-i18n="tHash">SHA-256 mismatch (photos/hero.jpg)</span><span class="toggle-desc" data-i18n="dHash">File bytes changed after manifest snapshot was taken.</span></span>
+          </label>
+          <label class="toggle-card">
+            <input type="checkbox" id="flt-escape">
+            <span><span class="toggle-title" data-i18n="tEscape">Path escape (../etc/passwd)</span><span class="toggle-desc" data-i18n="dEscape">DB row tries to read outside the backup uploads root.</span></span>
+          </label>
+          <label class="toggle-card">
+            <input type="checkbox" id="flt-orphan" checked>
+            <span><span class="toggle-title" data-i18n="tOrphan">Orphan file (photos/orphan-temp.bin)</span><span class="toggle-desc" data-i18n="dOrphan">File on disk not referenced by any SQL row.</span></span>
+          </label>
+          <label class="toggle-card">
+            <input type="checkbox" id="flt-strict">
+            <span><span class="toggle-title" data-i18n="tStrict">Enable --strict-orphans</span><span class="toggle-desc" data-i18n="dStrict">Promote orphan files from warnings to exit code 1.</span></span>
+          </label>
+        </div>
+
+        <div>
+          <div id="status-banner" class="status-banner st-fail">
+            <span id="status-text">FAIL · exit 1</span>
+            <span>Database integrity: ok</span>
+          </div>
+          <pre id="term-out" aria-live="polite"></pre>
+        </div>
+      </div>
+    </section>
+
+    <section id="config" class="panel" aria-labelledby="cfg-heading">
+      <h2 id="cfg-heading" style="margin:0 0 14px;font-size:1.25rem;" data-i18n="cfgHeading">Generate your restore-drill.json &amp; CI check</h2>
+      <div class="row-2">
+        <div class="field">
+          <label class="inline-label" for="cfg-table" data-i18n="lblTable">Attachments table</label>
+          <input id="cfg-table" type="text" value="photos">
+        </div>
+        <div class="field">
+          <label class="inline-label" for="cfg-col" data-i18n="lblCol">Path column</label>
+          <input id="cfg-col" type="text" value="file_path">
+        </div>
+      </div>
+      <div class="row-2">
+        <div class="field">
+          <label class="inline-label" for="cfg-min" data-i18n="lblMin">Minimum row count assertion</label>
+          <input id="cfg-min" type="number" min="0" value="1">
+        </div>
+        <div class="field">
+          <label class="inline-label" for="cfg-db" data-i18n="lblDb">Live SQLite DB path</label>
+          <input id="cfg-db" type="text" value="./data/app.db">
+        </div>
+      </div>
+      <div class="toolbar" style="margin-top:8px;">
+        <div class="tabs" role="tablist" aria-label="Generated files">
+          <button class="btn tab" type="button" role="tab" aria-selected="true" data-tab="json">restore-drill.json</button>
+          <button class="btn tab" type="button" role="tab" aria-selected="false" data-tab="cli">CLI commands</button>
+          <button class="btn tab" type="button" role="tab" aria-selected="false" data-tab="gha">Nightly YAML</button>
+        </div>
+        <button class="btn btn-primary" id="copy-btn" type="button" data-i18n="copy">Copy</button>
+      </div>
+      <pre id="cfg-out"></pre>
+    </section>
+  </main>
+
+  <footer>
+    <span>sqlite-restore-drill · MIT License · Zero runtime dependencies · Node 22.13+</span>
+    <a href="https://github.com/qiaoxun08/sqlite-restore-drill/blob/main/docs/sample-report.md">docs/sample-report.md ↗</a>
+  </footer>
+
+  <script>
+    const I18N = {
+      en: {
+        navCfg: 'Config builder',
+        kicker: 'SQLite Backup Verification',
+        title: 'Your DB opens fine. Are the photos still there?',
+        lead: 'Toggle real backup faults below to see how integrity_check keeps saying ok while sqlite-restore-drill catches missing, tampered, escaped, or orphan uploads.',
+        simHeading: 'Interactive Failure Simulator',
+        tMissing: 'Missing attachment (photos/portrait.jpg)',
+        dMissing: 'Row id=p-03 points to a file dropped during sync.',
+        tHash: 'SHA-256 mismatch (photos/hero.jpg)',
+        dHash: 'File bytes changed after manifest snapshot was taken.',
+        tEscape: 'Path escape (../etc/passwd)',
+        dEscape: 'DB row tries to read outside the backup uploads root.',
+        tOrphan: 'Orphan file (photos/orphan-temp.bin)',
+        dOrphan: 'File on disk not referenced by any SQL row.',
+        tStrict: 'Enable --strict-orphans',
+        dStrict: 'Promote orphan files from warnings to exit code 1.',
+        cfgHeading: 'Generate your restore-drill.json & CI check',
+        lblTable: 'Attachments table',
+        lblCol: 'Path column',
+        lblMin: 'Minimum row count assertion',
+        lblDb: 'Live SQLite DB path',
+        copy: 'Copy',
+        copied: 'Copied',
+        langBtn: '中文'
+      },
+      zh: {
+        navCfg: '配置生成器',
+        kicker: 'SQLite 备份恢复校验',
+        title: '库能打开，但里面引用的照片还在吗？',
+        lead: '勾选下方真实备份故障，观察 integrity_check 依旧报 ok 时，sqlite-restore-drill 如何拦截缺失、篡改、越界和孤儿文件。',
+        simHeading: '交互式备份故障模拟器',
+        tMissing: '附件缺失 (photos/portrait.jpg)',
+        dMissing: '记录 id=p-03 引用的文件在同步时漏掉了。',
+        tHash: '哈希篡改 (photos/hero.jpg)',
+        dHash: '文件字节在拍摄 manifest 快照后发生变化。',
+        tEscape: '路径越界 (../etc/passwd)',
+        dEscape: '数据库记录尝试读取备份附件目录之外的路径。',
+        tOrphan: '孤儿文件 (photos/orphan-temp.bin)',
+        dOrphan: '磁盘上存在未被任何数据库记录引用的文件。',
+        tStrict: '开启 --strict-orphans',
+        dStrict: '把孤儿文件从警告升级为退出码 1。',
+        cfgHeading: '生成 restore-drill.json 与定时检查配置',
+        lblTable: '附件表名',
+        lblCol: '文件路径列名',
+        lblMin: '最少记录数断言',
+        lblDb: '线上 SQLite 路径',
+        copy: '复制',
+        copied: '已复制',
+        langBtn: 'EN'
+      }
+    };
+
+    let lang = 'en';
+    let activeTab = 'json';
+
+    function renderSim() {
+      const missing = document.getElementById('flt-missing').checked;
+      const hash = document.getElementById('flt-hash').checked;
+      const escape = document.getElementById('flt-escape').checked;
+      const orphan = document.getElementById('flt-orphan').checked;
+      const strict = document.getElementById('flt-strict').checked;
+
+      const total = 4;
+      const bad = (missing ? 1 : 0) + (hash ? 1 : 0) + (escape ? 1 : 0);
+      const okCount = total - bad;
+      const mismatches = (missing ? 1 : 0) + (hash ? 1 : 0);
+      const failed = bad > 0 || (strict && orphan);
+
+      const banner = document.getElementById('status-banner');
+      banner.className = 'status-banner ' + (failed ? 'st-fail' : 'st-pass');
+      document.getElementById('status-text').textContent = failed ? 'FAIL · exit 1' : 'PASS · exit 0';
+
+      const lines = [
+        `${failed ? 'FAIL' : 'PASS'}  demo (simulated) (3 ms)`,
+        '',
+        '  Database integrity : ok',
+        '  Foreign keys       : ok',
+        `  Manifest digests   : ${mismatches ? mismatches + ' mismatches' : 'ok'}`,
+      ];
+      if (missing) lines.push('    - photos/portrait.jpg (missing_manifest_asset)');
+      if (hash) lines.push('    - photos/hero.jpg (sha256_mismatch)');
+      lines.push(`  Attachments        : ${okCount}/${total} ok · ${missing ? 1 : 0} missing · ${escape ? 1 : 0} escaped · ${hash ? 1 : 0} hash mismatch · 0 size mismatch · ${orphan ? 1 : 0} orphans`);
+      if (missing) lines.push('    - MISSING  [photos] id=p-03 path=photos/portrait.jpg (file_not_found)');
+      if (hash) lines.push('    - HASH     [photos] id=p-01 path=photos/hero.jpg (sha256_mismatch)');
+      if (escape) lines.push('    - ESCAPED  [photos] id=p-04 path=../etc/passwd (parent_traversal)');
+      if (orphan) lines.push(`    - ORPHAN   photos/orphan-temp.bin${strict ? ' (strict_orphan_failure)' : ''}`);
+      lines.push('  Assertions         :');
+      lines.push('    - PASS  at least 4 photos (actual=4)');
+      document.getElementById('term-out').textContent = lines.join('\n');
+    }
+
+    function currentConfig() {
+      const table = document.getElementById('cfg-table').value.trim() || 'photos';
+      const col = document.getElementById('cfg-col').value.trim() || 'file_path';
+      const min = Math.max(0, Number(document.getElementById('cfg-min').value) || 0);
+      const db = document.getElementById('cfg-db').value.trim() || './data/app.db';
+      const strict = document.getElementById('flt-strict').checked;
+      if (activeTab === 'json') {
+        return JSON.stringify({
+          assetChecks: [{
+            name: 'uploads',
+            query: `SELECT id, ${col} AS path, bytes, sha256 FROM ${table}`,
+            idColumn: 'id',
+            pathColumn: 'path',
+            bytesColumn: 'bytes',
+            sha256Column: 'sha256'
+          }],
+          assertions: [{ name: `${table} count >= ${min}`, query: `SELECT COUNT(*) AS count FROM ${table}`, minValue: min }],
+          checkOrphans: true,
+          strictOrphans: strict
+        }, null, 2);
+      }
+      if (activeTab === 'cli') {
+        return `# 1. WAL-safe snapshot + SHA-256 manifest\nnpx github:qiaoxun08/sqlite-restore-drill snapshot \\\n  --db ${db} --assets ./data/uploads --out ./backups/latest\n\n# 2. Verify in isolated temp directory\nnpx github:qiaoxun08/sqlite-restore-drill drill \\\n  --backup ./backups/latest --config ./restore-drill.json${strict ? ' --strict-orphans' : ''} \\\n  --report-md ./restore-report.md --restore-to ./verified-restore`;
+      }
+      return `name: Nightly SQLite Restore Drill\non:\n  schedule:\n    - cron: '0 3 * * *'\n  workflow_dispatch:\njobs:\n  drill:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n      - uses: actions/setup-node@v4\n        with: { node-version: 22 }\n      - run: npx github:qiaoxun08/sqlite-restore-drill drill --backup ./backups/latest --config ./restore-drill.json --report-md ./restore-report.md`;
+    }
+
+    function renderConfig() {
+      document.getElementById('cfg-out').textContent = currentConfig();
+      document.querySelectorAll('.tab').forEach((t) => {
+        t.setAttribute('aria-selected', String(t.dataset.tab === activeTab));
+      });
+    }
+
+    function applyLang() {
+      document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
+      const dict = I18N[lang];
+      document.querySelectorAll('[data-i18n]').forEach((el) => {
+        el.textContent = dict[el.dataset.i18n];
+      });
+      document.getElementById('lang-btn').textContent = dict.langBtn;
+      renderSim();
+      renderConfig();
+    }
+
+    ['flt-missing', 'flt-hash', 'flt-escape', 'flt-orphan', 'flt-strict']
+      .forEach((id) => document.getElementById(id).addEventListener('change', () => { renderSim(); renderConfig(); }));
+    ['cfg-table', 'cfg-col', 'cfg-min', 'cfg-db']
+      .forEach((id) => document.getElementById(id).addEventListener('input', renderConfig));
+    document.querySelectorAll('.tab').forEach((t) => {
+      t.addEventListener('click', () => { activeTab = t.dataset.tab; renderConfig(); });
+    });
+    document.getElementById('lang-btn').addEventListener('click', () => { lang = lang === 'en' ? 'zh' : 'en'; applyLang(); });
+    document.getElementById('copy-btn').addEventListener('click', async () => {
+      const btn = document.getElementById('copy-btn');
+      try { await navigator.clipboard.writeText(currentConfig()); } catch {}
+      btn.textContent = I18N[lang].copied;
+      setTimeout(() => { btn.textContent = I18N[lang].copy; }, 1400);
+    });
+
+    applyLang();
+  </script>
+</body>
+</html>
