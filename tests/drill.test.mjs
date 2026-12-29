@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import {
+  copyFileSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -243,4 +244,48 @@ test('CLI demo exits 1 on missing photo and demo --fixed exits 0 with valid JSON
   assert.equal(fixedJson.ok, true);
   assert.equal(fixedJson.assets.ok, 4);
   assert.equal(fixedJson.assets.missing.length, 0);
+});
+
+test('raw WAL copy recovers uncheckpointed rows living only in -wal', () => {
+  const fx = makeFixture('srd-wal-');
+  try {
+    fx.db.exec('PRAGMA wal_autocheckpoint = 0;');
+    const secondBuf = Buffer.from('SYNTHETIC-PHOTO-BYTES-WAL-ONLY');
+    const secondHash = createHash('sha256').update(secondBuf).digest('hex');
+    writeFileSync(join(fx.assetsDir, 'img', 'b.jpg'), secondBuf);
+    fx.db.prepare('INSERT INTO photos (id, album_id, path, bytes, sha256) VALUES (?, ?, ?, ?, ?)')
+      .run('p2', 'alb1', 'img/b.jpg', secondBuf.length, secondHash);
+
+    const rawBackupDir = join(fx.dir, 'raw-wal-backup');
+    mkdirSync(rawBackupDir, { recursive: true });
+    const rawDb = join(rawBackupDir, 'app.db');
+    copyFileSync(fx.dbPath, rawDb);
+    for (const suffix of ['-wal', '-shm']) {
+      if (suffix === '-wal' || readFileSync(`${fx.dbPath}${suffix}`).length > 0) {
+        copyFileSync(`${fx.dbPath}${suffix}`, `${rawDb}${suffix}`);
+      }
+    }
+
+    const report = runRestoreDrill({
+      backupPath: rawDb,
+      assetsDir: fx.assetsDir,
+      assetChecks: [
+        {
+          name: 'photos',
+          query: 'SELECT id, path, bytes, sha256 FROM photos',
+          idColumn: 'id',
+          pathColumn: 'path',
+          bytesColumn: 'bytes',
+          sha256Column: 'sha256',
+        },
+      ],
+      assertions: [{ name: 'both rows recovered from WAL', query: 'SELECT COUNT(*) AS c FROM photos', equals: 2 }],
+    });
+    assert.equal(report.ok, true);
+    assert.equal(report.assets.ok, 2);
+    assert.equal(report.assertions[0].passed, true);
+  } finally {
+    fx.db.close();
+    rmSync(fx.dir, { recursive: true, force: true });
+  }
 });

@@ -1,23 +1,37 @@
 # sqlite-restore-drill
 
-[中文说明](README_CN.md)
+[中文说明](README_CN.md) · [Usage](#usage) · [Agent Skill](SKILL.md) · [![CI](https://github.com/qiaoxun08/sqlite-restore-drill/actions/workflows/ci.yml/badge.svg)](https://github.com/qiaoxun08/sqlite-restore-drill/actions/workflows/ci.yml) [![MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE) ![Node 22.13+](https://img.shields.io/badge/Node-%3E%3D22.13-339933.svg)
 
 ![sqlite-restore-drill pipeline](assets/cover.svg)
 
 **Your SQLite backup opens fine. Are the 12 photos referenced by your rows actually there?**
 
-`sqlite-restore-drill` is a zero-dependency Node.js 22+ CLI that snapshots live WAL SQLite databases and verifies both the database and its linked local attachments/uploads inside an isolated temporary directory.
+`sqlite-restore-drill` is a **zero-dependency** Node.js 22.13+ CLI that snapshots live WAL SQLite databases and verifies both the database (including replaying uncheckpointed `-wal` frames!) and its linked local attachments/uploads inside an isolated temporary directory.
 
-Existing tools like [Litestream](https://litestream.io/) and `sqlite3 .backup` already handle streaming or file backups well. This tool focuses on the part people forget to automate: **proving the restored database and every file it points to still match.**
+## Why not `sqlite3 .backup`, Litestream, or `PRAGMA integrity_check` alone?
+
+| Check | `sqlite3 .backup` / Litestream | `PRAGMA integrity_check` | **sqlite-restore-drill** |
+| --- | :---: | :---: | :---: |
+| Take consistent backups | Great (use them!) | No | `VACUUM INTO` + SHA-256 manifest |
+| Replay copied `-wal` in isolated temp dir | Backup tool dependent | Manual | **Built-in (then locks `query_only=ON`)** |
+| Detect missing/tampered local attachments | No | No | **Missing, size drift & SHA-256 checks** |
+| Detect orphan files & path/symlink escapes | No | No | **Built-in confinement guard** |
+| CI/cron exit code (`0` / `1`) + JSON | Partial | Manual | **Built-in** |
 
 ## Try it in 5 seconds (no database required)
 
 ```bash
+# Run directly from GitHub
+npx github:qiaoxun08/sqlite-restore-drill demo
+
+# Or clone locally
+git clone https://github.com/qiaoxun08/sqlite-restore-drill.git
+cd sqlite-restore-drill
 node bin/sqlite-restore-drill.mjs demo
 ```
 
 ```text
-FAIL  demo (broken-sample) (8 ms)
+FAIL  demo (broken-sample) (3 ms)
 
   Database integrity : ok
   Foreign keys       : ok
@@ -30,23 +44,14 @@ FAIL  demo (broken-sample) (8 ms)
     - PASS  at least 4 photos (actual=4)
 ```
 
-Exit code is `1`. Run `node bin/sqlite-restore-drill.mjs demo --fixed` to see the passing drill (exit code `0`).
-
-## Why it matters
-
-- **Zero runtime dependencies** — uses Node 22+'s built-in `node:sqlite`, `node:crypto`, and `node:fs`.
-- **WAL-safe snapshots** — uses `VACUUM INTO` so live writers don't corrupt the backup copy.
-- **Attachment reconciliation** — flags missing files, byte-size drift, SHA-256 tampering, and orphan files.
-- **Path-escape defense** — rejects `../`, absolute paths, NUL bytes, Windows drive prefixes, and symlink escapes outside the assets root.
-- **Read-only SQL guard** — rejects mutating keywords (`DELETE`, `DROP`, `ATTACH`, `PRAGMA`) and multi-statement queries in config files.
-- **CI/cron friendly** — human table output or `--json`, plus clean exit codes (`0` pass, `1` fail, `2` usage error).
+Exit code is `1`. Pass `--fixed` to see the passing drill (exit code `0`).
 
 ## Usage
 
-### 1. Create a snapshot + SHA-256 manifest
+### 1. Create a WAL-safe snapshot + SHA-256 manifest
 
 ```bash
-npx sqlite-restore-drill snapshot \
+npx github:qiaoxun08/sqlite-restore-drill snapshot \
   --db ./data/app.db \
   --assets ./data/uploads \
   --out ./backups/2026-12-29
@@ -55,7 +60,7 @@ npx sqlite-restore-drill snapshot \
 ### 2. Generate a drill config
 
 ```bash
-npx sqlite-restore-drill init --out restore-drill.json
+npx github:qiaoxun08/sqlite-restore-drill init --out restore-drill.json
 ```
 
 ```json
@@ -85,15 +90,15 @@ npx sqlite-restore-drill init --out restore-drill.json
 ### 3. Run the isolated restore drill
 
 ```bash
-npx sqlite-restore-drill drill \
+npx github:qiaoxun08/sqlite-restore-drill drill \
   --backup ./backups/2026-12-29 \
   --config ./restore-drill.json
 ```
 
-You can also drill a raw `.db` file without a manifest:
+You can also drill a raw `.db` file (including uncheckpointed `-wal` / `-shm` files):
 
 ```bash
-npx sqlite-restore-drill drill \
+npx github:qiaoxun08/sqlite-restore-drill drill \
   --backup ./backups/app.db \
   --assets ./backups/uploads \
   --asset-query "SELECT id, file_path AS path FROM photos" \

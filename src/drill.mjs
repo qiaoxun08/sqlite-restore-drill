@@ -217,7 +217,8 @@ export function runRestoreDrill(options) {
     }
 
     try {
-      db = new DatabaseSync(tempDbPath, { readOnly: true });
+      // Open the isolated temp copy read-write first so SQLite cleanly replays copied -wal/-shm frames.
+      db = new DatabaseSync(tempDbPath);
       const integrityRows = db.prepare('PRAGMA integrity_check').all();
       const details = integrityRows.map((row) => String(Object.values(row)[0]));
       dbIntegrity = {
@@ -225,6 +226,8 @@ export function runRestoreDrill(options) {
         details,
       };
       foreignKeyErrors = db.prepare('PRAGMA foreign_key_check').all();
+      // Lock the connection read-only before running any user-supplied queries.
+      db.exec('PRAGMA query_only = ON;');
     } catch (error) {
       dbIntegrity = {
         ok: false,

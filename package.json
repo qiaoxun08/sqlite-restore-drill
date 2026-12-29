@@ -44,6 +44,6 @@
     "url": "https://github.com/qiaoxun08/sqlite-restore-drill/issues"
   },
   "engines": {
-    "node": ">=22"
+    "node": ">=22.13.0"
   }
 }

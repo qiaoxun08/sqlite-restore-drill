@@ -14,4 +14,4 @@ jobs:
         with:
           node-version: 22
       - name: Run restore drill on latest backup snapshot
-        run: npx sqlite-restore-drill drill --backup ./backups/latest --config ./examples/restore-drill.json
+        run: npx github:qiaoxun08/sqlite-restore-drill drill --backup ./backups/latest --config ./examples/restore-drill.json
