@@ -67,7 +67,16 @@ export function resolveConfinedPath(assetsRoot, rawPath) {
 
   const rootReal = realpathSync(rootResolved);
   const candidateExists = existsSync(candidate);
-  let existingAncestor = candidateExists ? candidate : dirname(candidate);
+  if (!candidateExists) {
+    try {
+      if (lstatSync(candidate).isSymbolicLink()) {
+        return { ok: false, reason: 'dangling_symlink', normalized: norm };
+      }
+    } catch {
+      // Leaf does not exist at all; continue checking ancestors.
+    }
+  }
+  let existingAncestor = candidate;
   const missingParts = [];
   while (!existsSync(existingAncestor)) {
     missingParts.unshift(basename(existingAncestor));

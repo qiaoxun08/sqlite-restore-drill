@@ -338,6 +338,28 @@ test('confined paths reject symlinked parent directories even when the leaf is m
   }
 });
 
+test('confined paths reject dangling symlinks', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'srd-dangling-symlink-'));
+  try {
+    const root = join(dir, 'root');
+    const outside = join(dir, 'outside');
+    mkdirSync(root, { recursive: true });
+    mkdirSync(outside, { recursive: true });
+    symlinkSync(join(outside, 'missing.jpg'), join(root, 'dangling.jpg'));
+
+    const resolved = resolveConfinedPath(root, 'dangling.jpg');
+    assert.equal(resolved.ok, false);
+    assert.equal(resolved.reason, 'dangling_symlink');
+
+    const missing = resolveConfinedPath(root, 'nested/new-file.txt');
+    assert.equal(missing.ok, true);
+    assert.equal(missing.exists, false);
+    assert.ok(missing.fullPath.endsWith(join('nested', 'new-file.txt')));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test('restore rejects traversal in manifest database paths and non-basename output names', () => {
   const fx = makeFixture('srd-manifest-path-');
   try {
