@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { formatMarkdownReport, formatReport } from '../src/format.mjs';
 
-const VERSION = '0.1.0';
+const VERSION = '0.1.1';
 const USAGE = `sqlite-restore-drill v${VERSION}
 Verify SQLite backups and linked local attachments in an isolated temp directory.
 

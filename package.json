@@ -1,6 +1,6 @@
 {
   "name": "sqlite-restore-drill",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Verify SQLite backups and linked local attachments in an isolated temp directory before you need them.",
   "type": "module",
   "license": "MIT",
