@@ -320,3 +320,47 @@ test('--report-md writes Markdown summary and --restore-to exports only verified
     rmSync(fx.dir, { recursive: true, force: true });
   }
 });
+
+test('confined paths reject symlinked parent directories even when the leaf is missing', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'srd-symlink-parent-'));
+  try {
+    const root = join(dir, 'root');
+    const outside = join(dir, 'outside');
+    mkdirSync(root, { recursive: true });
+    mkdirSync(outside, { recursive: true });
+    symlinkSync(outside, join(root, 'linked'));
+
+    const resolved = resolveConfinedPath(root, 'linked/new-file.txt');
+    assert.equal(resolved.ok, false);
+    assert.equal(resolved.reason, 'symlink_escape');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('restore rejects traversal in manifest database paths and non-basename output names', () => {
+  const fx = makeFixture('srd-manifest-path-');
+  try {
+    fx.db.close();
+    createSnapshot({ dbPath: fx.dbPath, outDir: fx.snapDir, assetsDir: fx.assetsDir });
+    const manifestPath = join(fx.snapDir, 'manifest.json');
+    const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
+
+    manifest.database.file = '../escape.db';
+    writeFileSync(manifestPath, JSON.stringify(manifest));
+    assert.throws(
+      () => runRestoreDrill({ backupPath: fx.snapDir, restoreTo: join(fx.dir, 'escaped') }),
+      /Unsafe or missing manifest database path/,
+    );
+
+    manifest.database.file = 'nested/../restored-source.db';
+    writeFileSync(manifestPath, JSON.stringify(manifest));
+    copyFileSync(join(fx.snapDir, 'app.db'), join(fx.snapDir, 'restored-source.db'));
+    assert.throws(
+      () => runRestoreDrill({ backupPath: fx.snapDir, restoreTo: join(fx.dir, 'restored') }),
+      /must be a basename/,
+    );
+  } finally {
+    rmSync(fx.dir, { recursive: true, force: true });
+  }
+});

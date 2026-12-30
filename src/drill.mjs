@@ -11,7 +11,7 @@ import {
   statSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { isAbsolute, join, normalize, relative, resolve, sep } from 'node:path';
+import { basename, dirname, isAbsolute, join, normalize, relative, resolve, sep } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { listFilesRecursive, sha256File } from './snapshot.mjs';
 
@@ -66,33 +66,37 @@ export function resolveConfinedPath(assetsRoot, rawPath) {
   }
 
   const rootReal = realpathSync(rootResolved);
-  if (existsSync(candidate)) {
-    const candidateReal = realpathSync(candidate);
-    const realRel = relative(rootReal, candidateReal);
-    if (realRel === '..' || realRel.startsWith(`..${sep}`) || isAbsolute(realRel)) {
-      return { ok: false, reason: 'symlink_escape', normalized: norm };
-    }
-    return {
-      ok: true,
-      exists: true,
-      fullPath: candidateReal,
-      normalized: relCheck.split(sep).join('/'),
-    };
+  const candidateExists = existsSync(candidate);
+  let existingAncestor = candidateExists ? candidate : dirname(candidate);
+  const missingParts = [];
+  while (!existsSync(existingAncestor)) {
+    missingParts.unshift(basename(existingAncestor));
+    const parent = dirname(existingAncestor);
+    if (parent === existingAncestor) break;
+    existingAncestor = parent;
   }
 
+  let existingReal;
   try {
-    const lstat = lstatSync(candidate);
-    if (lstat.isSymbolicLink()) {
-      return { ok: false, reason: 'dangling_symlink', normalized: norm };
-    }
+    existingReal = realpathSync(existingAncestor);
   } catch {
-    // Missing file, not a dangling symlink.
+    return { ok: false, reason: 'dangling_symlink', normalized: norm };
+  }
+  const ancestorRel = relative(rootReal, existingReal);
+  if (ancestorRel === '..' || ancestorRel.startsWith(`..${sep}`) || isAbsolute(ancestorRel)) {
+    return { ok: false, reason: 'symlink_escape', normalized: norm };
+  }
+
+  const fullPath = resolve(existingReal, ...missingParts);
+  const fullRel = relative(rootReal, fullPath);
+  if (fullRel === '..' || fullRel.startsWith(`..${sep}`) || isAbsolute(fullRel)) {
+    return { ok: false, reason: 'root_escape', normalized: norm };
   }
 
   return {
     ok: true,
-    exists: false,
-    fullPath: candidate,
+    exists: candidateExists,
+    fullPath,
     normalized: relCheck.split(sep).join('/'),
   };
 }
@@ -108,7 +112,14 @@ function resolveBackupInputs(backupPath, assetsOverride) {
     if (existsSync(manifestPath)) {
       manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
     }
-    let dbFile = manifest?.database?.file ? join(abs, manifest.database.file) : null;
+    let dbFile = null;
+    if (manifest?.database?.file) {
+      const resolvedDb = resolveConfinedPath(abs, manifest.database.file);
+      if (!resolvedDb.ok || !resolvedDb.exists) {
+        throw new Error(`Unsafe or missing manifest database path: ${manifest.database.file}`);
+      }
+      dbFile = resolvedDb.fullPath;
+    }
     if (!dbFile || !existsSync(dbFile)) {
       const candidate = ['backup.db', 'app.db', 'data.db', 'database.sqlite', 'backup.sqlite']
         .map((name) => join(abs, name))
@@ -123,13 +134,18 @@ function resolveBackupInputs(backupPath, assetsOverride) {
     if (!dbFile || !existsSync(dbFile)) {
       throw new Error(`No SQLite database found inside backup directory: ${abs}`);
     }
-    const assetsRoot = assetsOverride
-      ? resolve(assetsOverride)
-      : manifest?.assetsDir
-        ? join(abs, manifest.assetsDir)
-        : existsSync(join(abs, 'assets'))
-          ? join(abs, 'assets')
-          : null;
+    let assetsRoot;
+    if (assetsOverride) {
+      assetsRoot = resolve(assetsOverride);
+    } else if (manifest?.assetsDir) {
+      const resolvedAssets = resolveConfinedPath(abs, manifest.assetsDir);
+      if (!resolvedAssets.ok || !resolvedAssets.exists) {
+        throw new Error(`Unsafe or missing manifest assets directory: ${manifest.assetsDir}`);
+      }
+      assetsRoot = resolvedAssets.fullPath;
+    } else {
+      assetsRoot = existsSync(join(abs, 'assets')) ? join(abs, 'assets') : null;
+    }
     return { sourceDb: dbFile, assetsRoot, manifest, manifestPath: manifest ? manifestPath : null };
   }
 
@@ -396,10 +412,15 @@ export function runRestoreDrill(options) {
       throw new Error(`Refusing to restore into non-empty directory: ${destDir}`);
     }
     mkdirSync(destDir, { recursive: true });
-    copyFileSync(sourceDb, join(destDir, manifest?.database?.file ?? 'restored.db'));
+    const rawDatabaseFile = manifest?.database?.file ?? 'restored.db';
+    const databaseFile = basename(rawDatabaseFile);
+    if (databaseFile !== rawDatabaseFile || databaseFile === '.' || databaseFile === '..') {
+      throw new Error(`Restore database name must be a basename: ${rawDatabaseFile}`);
+    }
+    copyFileSync(sourceDb, join(destDir, databaseFile));
     for (const suffix of ['-wal', '-shm']) {
       if (existsSync(`${sourceDb}${suffix}`)) {
-        copyFileSync(`${sourceDb}${suffix}`, join(destDir, `${manifest?.database?.file ?? 'restored.db'}${suffix}`));
+        copyFileSync(`${sourceDb}${suffix}`, join(destDir, `${databaseFile}${suffix}`));
       }
     }
     if (assetsRoot && existsSync(assetsRoot)) {
